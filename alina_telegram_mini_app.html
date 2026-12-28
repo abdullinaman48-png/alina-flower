@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#050308">
+  <title>Алина 🌸</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; min-height: 100%; background: #050308; color: white; }
+    body {
+      min-height: 100svh; overflow: hidden; display: grid; place-items: center;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: radial-gradient(ellipse at center, #170714 0%, #08040a 42%, #020204 100%);
+    }
+    main { width: 100%; min-height: 100svh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 12px; }
+    canvas { width: min(94vw, 560px); height: min(94vw, 560px); max-height: 65svh; display: block; }
+    .caption { margin-top: 12px; color: #f7c7e7; letter-spacing: .16em; font-size: 13px; opacity: .8; text-shadow: 0 0 14px #ff42b5; }
+    button { margin-top: 22px; border: 1px solid #ff8bd2; border-radius: 999px; padding: 12px 22px; color: #fff; background: #8d2466aa; font-size: 15px; }
+    button:active { transform: scale(.97); }
+  </style>
+</head>
+<body>
+<main>
+  <canvas id="flower" aria-label="Раскрывающийся цветок из надписи Алина"></canvas>
+  <div class="caption">ДЛЯ АЛИНЫ</div>
+  <button id="again" type="button">Раскрыть ещё раз 🌸</button>
+</main>
+<script>
+  const tg = window.Telegram?.WebApp;
+  if (tg) { tg.ready(); tg.expand(); }
+
+  const canvas = document.getElementById('flower');
+  const ctx = canvas.getContext('2d');
+  let progress = 0, start = performance.now(), last = 0;
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function draw(now) {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    const cx = w / 2, cy = h / 2;
+    const size = Math.min(w, h);
+    const p = Math.min(1, progress);
+    ctx.clearRect(0, 0, w, h);
+
+    // Soft glow behind the flower
+    const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, size * .46);
+    glow.addColorStop(0, 'rgba(255,45,165,.20)');
+    glow.addColorStop(1, 'rgba(255,45,165,0)');
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, w, h);
+
+    const petals = 8;
+    for (let petal = 0; petal < petals; petal++) {
+      const angle = petal * Math.PI * 2 / petals - Math.PI / 2;
+      const open = .08 + .92 * p;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+      ctx.scale(open, open);
+      const length = size * .36, width = size * .145;
+      // Build each petal from many rows of repeated name text, clipped to a petal shape.
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(-width * .72, -length * .25, -width * .70, -length * .88, 0, -length);
+      ctx.bezierCurveTo(width * .70, -length * .88, width * .72, -length * .25, 0, 0);
+      ctx.closePath();
+      ctx.clip();
+
+      const grad = ctx.createLinearGradient(-width, -length, width, 0);
+      grad.addColorStop(0, '#ff4ab8');
+      grad.addColorStop(.52, '#ffd9f1');
+      grad.addColorStop(1, '#e82b9b');
+      ctx.fillStyle = grad;
+      ctx.globalAlpha = .95;
+      ctx.fill();
+
+      ctx.globalAlpha = .92;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const fontSize = Math.max(7, size * .019);
+      ctx.font = `600 ${fontSize}px monospace`;
+      const rowStep = fontSize * 1.12;
+      for (let y = -length + fontSize; y < -fontSize * .2; y += rowStep) {
+        const taper = Math.sqrt(Math.max(.04, 1 - Math.pow((y + length * .50) / (length * .58), 2)));
+        const span = width * .70 * taper;
+        for (let x = -span; x <= span; x += fontSize * 3.25) {
+          ctx.fillStyle = ((Math.floor((x + span) / (fontSize * 3.25)) + Math.floor(y / rowStep)) % 3 === 0) ? '#fff0fa' : '#ff79c9';
+          ctx.fillText('Алина', x, y);
+        }
+      }
+      ctx.restore();
+    }
+
+    // Center
+    const r = size * .065 * (.2 + .8 * p);
+    const center = ctx.createRadialGradient(cx - r*.25, cy - r*.3, 1, cx, cy, r*1.6);
+    center.addColorStop(0, '#fff5fc'); center.addColorStop(.45, '#ff9bd8'); center.addColorStop(1, '#bd247e');
+    ctx.fillStyle = center; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill();
+    ctx.shadowColor = '#ff4bb8'; ctx.shadowBlur = 22;
+    ctx.strokeStyle = 'rgba(255,210,239,.8)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(cx, cy, r*1.25, 0, Math.PI*2); ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Tiny sparkles
+    for (let i = 0; i < 24; i++) {
+      const a = i * 2.399, rr = size * (.30 + .16 * Math.sin(i * 7.1));
+      const x = cx + Math.cos(a) * rr * p, y = cy + Math.sin(a) * rr * p;
+      ctx.fillStyle = `rgba(255,220,246,${.25 + .65 * Math.abs(Math.sin(now/700 + i))})`;
+      ctx.beginPath(); ctx.arc(x, y, 1 + (i%3)*.5, 0, Math.PI*2); ctx.fill();
+    }
+  }
+
+  function animate(now) {
+    if (!start) start = now;
+    progress = Math.min(1, (now - start) / 2600);
+    draw(now);
+    if (progress < 1) requestAnimationFrame(animate);
+  }
+  function restart() { start = performance.now(); progress = 0; requestAnimationFrame(animate); }
+  document.getElementById('again').addEventListener('click', restart);
+  requestAnimationFrame(animate);
+</script>
+</body>
+</html>
